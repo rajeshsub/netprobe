@@ -3,6 +3,15 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Everything but what is no part of the site. This file is: the build's settings are below.
+    paths:
+      - '**'
+      - '!.github/**'
+      - '.github/workflows/deploy.yml'
+      - '!.husky/**'
+      - '!.vscode/**'
+      - '!README.md'
+      - '!.gitignore'
   workflow_dispatch:
 
 permissions:
@@ -14,16 +23,17 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  quality:
+  # One job, so the packages are installed once. The site is built only when every check passed.
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
@@ -42,19 +52,6 @@ jobs:
       - name: Test
         run: npm run test:coverage
 
-  build:
-    needs: quality
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
       - name: Build
         run: npm run build
         env:
@@ -68,16 +65,17 @@ jobs:
           VITE_REGION_ASIA_EAST: ${{ vars.VITE_REGION_ASIA_EAST || 'speedtest.tokyo2.linode.com' }}
           VITE_REGION_OCEANIA: ${{ vars.VITE_REGION_OCEANIA || 'speedtest.sydney.linode.com' }}
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
